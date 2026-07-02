@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockFlow v2.0 - Control de Inventario</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Transiciones fluidas para el cambio de temas y modo oscuro */
+    .fade-enter {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    .fade-enter-active {
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 200ms ease-out, transform 200ms ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white min-h-screen transition-colors duration-300 antialiased">
+
+  <script>
+    // Librería local de iconos vectoriales SVG para evitar dependencias externas lentas o caídas de red
+    const ICONS = {
+      package: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>`,
+      plus: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
+      search: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>`,
+      edit: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`,
+      trash: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`,
+      alert: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+      dollar: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>`,
+      grid: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`,
+      filter: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>`,
+      x: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+      chevronDown: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`,
+      barchart: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>`,
+      download: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>`,
+      palette: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 14.7255 3.09032 17.1962 4.85857 19C5.01445 19.1559 5.09238 19.2338 5.15421 19.3241C5.23438 19.4413 5.28186 19.5786 5.29177 19.7214C5.29941 19.8316 5.27581 19.9463 5.22861 20.1756L5.05141 21.0362C4.94279 21.5645 5.37899 22 5.91849 22H12Z"></path><circle cx="7.5" cy="10.5" r="1.5" fill="currentColor"></circle><circle cx="11.5" cy="7.5" r="1.5" fill="currentColor"></circle><circle cx="16.5" cy="9.5" r="1.5" fill="currentColor"></circle><circle cx="15.5" cy="14.5" r="1.5" fill="currentColor"></circle></svg>`,
+      piechart: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>`,
+      arrowLeft: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>`,
+      sun: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`,
+      moon: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`,
+      checkCircle: (cls = "w-5 h-5") => `<svg class="${cls}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`
+    };
+  </script>
+
+  <div class="max-w-6xl mx-auto p-4 md:p-8">
+    
+    <!-- Toast Notification Container -->
+    <div id="toast" class="fixed top-5 right-5 z-50 flex items-center gap-3 bg-slate-900 text-white dark:bg-white dark:text-slate-950 px-5 py-3 rounded-2xl shadow-2xl transition-all duration-300 translate-y-[-100px] opacity-0 pointer-events-none">
+      <span id="toast-icon"></span>
+      <span id="toast-message" class="text-sm font-semibold"></span>
+    </div>
+
+    <!-- Header Section -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+      <div>
+        <h1 class="text-3xl font-bold flex items-center gap-2">
+          <span id="logo-icon-container"></span>
+          StockFlow <span class="text-sm font-normal opacity-50 px-2 py-0.5 border rounded-full">v2.0</span>
+        </h1>
+        <p class="opacity-60 text-sm mt-1">Sistema Inteligente de Gestión de Activos</p>
+      </div>
+      
+      <!-- Top Actions Bar -->
+      <div class="flex flex-wrap gap-2 items-center">
+        <!-- Dark Mode Toggle Button -->
+        <button id="dark-mode-toggle" class="p-2.5 rounded-xl border transition-all hover:scale-105" title="Cambiar Apariencia"></button>
+        
+        <!-- Palette Theme Selector Button -->
+        <button id="theme-selector-toggle" class="p-2.5 rounded-xl border transition-all hover:scale-105" title="Personalizar Tema"></button>
+        
+        <!-- View Toggle Button (Inventory vs Reports) -->
+        <button id="view-toggle" class="px-4 py-2.5 rounded-xl font-medium flex items-center gap-2 transition-all border shadow-sm hover:scale-105"></button>
+        
+        <!-- Add New Item Button (only visible in inventory view) -->
+        <button id="add-item-btn" class="text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-lg transition-all hover:scale-105 active:scale-95"></button>
+      </div>
+    </header>
+
+    <!-- Custom Theme Picker Popover -->
+    <div id="theme-popover" class="hidden p-4 rounded-2xl shadow-2xl border mb-6 flex items-center gap-4 transition-all animate-fade-in">
+      <span class="text-sm font-semibold opacity-60">Personalizar:</span>
+      <div class="flex gap-3" id="theme-options-container"></div>
+    </div>
+
+    <div id="inventory-view" class="space-y-6">
+      
+      <!-- Statistics Dashboard Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="stats-grid">
+        <!-- Stat Cards generated dynamically -->
+      </div>
+
+      <!-- Filters & Search Bar -->
+      <div id="filter-bar" class="p-4 rounded-2xl border flex flex-col md:flex-row gap-4 shadow-sm transition-colors">
+        <!-- Search Input -->
+        <div class="relative flex-1">
+          <span id="search-icon" class="absolute left-3 top-1/2 -translate-y-1/2 opacity-40"></span>
+          <input 
+            type="text" 
+            id="search-input" 
+            placeholder="Buscar por nombre..." 
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 transition-all"
+          />
+        </div>
+        <!-- Category Filter Select Dropdown -->
+        <div class="relative w-full md:w-64">
+          <span id="filter-icon" class="absolute left-3 top-1/2 -translate-y-1/2 opacity-40"></span>
+          <select 
+            id="category-filter" 
+            class="w-full pl-10 pr-8 py-2.5 rounded-xl border appearance-none focus:outline-none focus:ring-2 transition-all cursor-pointer"
+          >
+            <option value="Todas">Categorías: Todas</option>
+          </select>
+          <span id="chevron-icon" class="absolute right-3 top-1/2 -translate-y-1/2 opacity-30 pointer-events-none"></span>
+        </div>
+      </div>
+
+      <!-- Table Container -->
+      <div id="table-container" class="rounded-2xl border overflow-hidden shadow-sm transition-colors">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left font-sans">
+            <thead>
+              <tr id="table-header-row" class="text-xs uppercase font-bold tracking-widest border-b">
+                <th class="px-6 py-4">Producto</th>
+                <th class="px-6 py-4">Categoría</th>
+                <th class="px-6 py-4 text-center">Existencias</th>
+                <th class="px-6 py-4 text-right">P. Unitario</th>
+                <th class="px-6 py-4 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-table-body" class="divide-y">
+              <!-- Rendered dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="reports-view" class="hidden space-y-8 animate-fade-in">
+      
+      <!-- Export & Summary Header Banner -->
+      <div id="reports-header-banner" class="p-8 rounded-3xl border flex flex-col md:flex-row justify-between items-center gap-6 shadow-xl">
+        <div>
+          <h2 class="text-2xl font-bold mb-1">Análisis de Almacén</h2>
+          <p class="opacity-50">Desglose por categorías y valorización de inventario actual.</p>
+        </div>
+        <button id="btn-export-csv" class="flex items-center gap-2 px-6 py-3 rounded-2xl font-bold transition-all text-white shadow-lg hover:scale-105 active:scale-95">
+          <!-- Download Icon + text inside -->
+        </button>
+      </div>
+
+      <!-- Analysis Breakdown Grids -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Category Distribution Progress Card -->
+        <div id="category-distribution-card" class="p-8 rounded-3xl border shadow-sm">
+          <h3 class="text-lg font-bold mb-6 flex items-center gap-2" id="distribution-card-title">
+            <!-- Icon and title rendered dynamically -->
+          </h3>
+          <div class="space-y-5" id="category-distribution-progress-bars">
+            <!-- Dynamic Category distributions -->
+          </div>
+        </div>
+
+        <!-- Total Asset Valuation Card -->
+        <div id="total-valuation-card" class="p-8 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center">
+          <div id="valuation-icon-badge" class="w-20 h-20 rounded-full flex items-center justify-center mb-4">
+            <!-- Dollar Icon -->
+          </div>
+          <h3 class="text-slate-500 uppercase tracking-widest text-xs font-bold mb-2">Valorización Total</h3>
+          <div id="valuation-total-display" class="text-5xl font-black mb-4">$0</div>
+          <p class="text-sm opacity-50 max-w-[250px]">Equivalente al valor de mercado total de todos los productos en stock.</p>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Product Management Modal Dialog -->
+  <div id="modal-container" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm transition-all duration-300">
+    <div id="modal-card" class="w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-all">
+      <div id="modal-header" class="px-6 py-5 border-b flex justify-between items-center">
+        <h3 id="modal-title" class="text-xl font-bold flex items-center gap-2"></h3>
+        <button id="modal-close-btn" class="opacity-40 hover:opacity-100 transition-opacity">
+          <!-- X Close Icon -->
+        </button>
+      </div>
+      
+      <!-- Submission Form -->
+      <form id="product-form" class="p-8 space-y-5">
+        <input type="hidden" id="form-item-id">
+        
+        <!-- Product Name Input -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-widest opacity-60 mb-2">Nombre del Artículo</label>
+          <input required type="text" id="form-name" class="w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 transition-all">
+        </div>
+        
+        <!-- Category Select Dropdown -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-widest opacity-60 mb-2">Categoría</label>
+          <select id="form-category" class="w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 transition-all cursor-pointer">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+        
+        <!-- Price and Stock Side-by-Side row -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-widest opacity-60 mb-2">Precio ($)</label>
+            <input required type="number" step="0.01" min="0" id="form-price" class="w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 transition-all">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-widest opacity-60 mb-2">Existencias</label>
+            <input required type="number" min="0" id="form-stock" class="w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 transition-all">
+          </div>
+        </div>
+        
+        <!-- Safety Threshold Input -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-widest opacity-60 mb-2">Stock de Seguridad (Mínimo)</label>
+          <input required type="number" min="1" id="form-min-stock" class="w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 transition-all">
+        </div>
+        
+        <!-- Action Register button -->
+        <button type="submit" id="form-submit-btn" class="w-full py-4 mt-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 shadow-xl hover:brightness-110 active:scale-[0.98] transition-all">
+          <!-- Icon + text inside -->
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog (Conforms with Cap constraints: no alert/confirm) -->
+  <div id="confirm-modal-container" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm transition-all duration-300">
+    <div id="confirm-modal-card" class="w-full max-w-sm rounded-3xl shadow-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 transform scale-95 transition-all text-center">
+      <div id="confirm-icon-holder" class="w-14 h-14 mx-auto rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 flex items-center justify-center mb-4">
+        <!-- SVG alert icon embedded via JS -->
+      </div>
+      <h3 class="text-lg font-bold mb-2">¿Eliminar este artículo?</h3>
+      <p class="text-sm opacity-60 mb-6">Esta acción no se puede deshacer. Se removerá del sistema de inventario permanentemente.</p>
+      <div class="flex gap-3 justify-center">
+        <button id="btn-cancel-delete" class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-sm transition-all">Cancelar</button>
+        <button id="btn-confirm-delete" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm transition-all">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // System Constants
+    const INITIAL_DATA = [
+      { id: 1, name: 'Laptop Pro 16"', category: 'Electrónica', stock: 12, price: 1200.00, minStock: 5 },
+      { id: 2, name: 'Monitor 4K 27"', category: 'Electrónica', stock: 3, price: 350.00, minStock: 5 },
+      { id: 3, name: 'Silla Ergonómica', category: 'Muebles', stock: 25, price: 180.00, minStock: 10 },
+      { id: 4, name: 'Teclado Mecánico', category: 'Accesorios', stock: 45, price: 85.00, minStock: 15 },
+      { id: 5, name: 'Escritorio Elevable', category: 'Muebles', stock: 2, price: 450.00, minStock: 4 },
+    ];
+
+    const CATEGORIES = ['Electrónica', 'Muebles', 'Accesorios', 'Software', 'Otros'];
+
+    const THEMES = {
+      blue: { 
+        primary: 'bg-blue-600', 
+        hover: 'hover:bg-blue-700', 
+        text: 'text-blue-600 dark:text-blue-400', 
+        ring: 'focus:ring-blue-500/20', 
+        border: 'border-blue-500', 
+        light: 'bg-blue-50 dark:bg-blue-900/20', 
+        shadow: 'shadow-blue-200 dark:shadow-none' 
+      },
+      purple: { 
+        primary: 'bg-purple-600', 
+        hover: 'hover:bg-purple-700', 
+        text: 'text-purple-600 dark:text-purple-400', 
+        ring: 'focus:ring-purple-500/20', 
+        border: 'border-purple-500', 
+        light: 'bg-purple-50 dark:bg-purple-900/20', 
+        shadow: 'shadow-purple-200 dark:shadow-none' 
+      },
+      emerald: { 
+        primary: 'bg-emerald-600', 
+        hover: 'hover:bg-emerald-700', 
+        text: 'text-emerald-600 dark:text-emerald-400', 
+        ring: 'focus:ring-emerald-500/20', 
+        border: 'border-emerald-500', 
+        light: 'bg-emerald-50 dark:bg-emerald-900/20', 
+        shadow: 'shadow-emerald-200 dark:shadow-none' 
+      },
+      slate: { 
+        primary: 'bg-slate-800 dark:bg-slate-700', 
+        hover: 'hover:bg-slate-900 dark:hover:bg-slate-600', 
+        text: 'text-slate-800 dark:text-slate-300', 
+        ring: 'focus:ring-slate-500/20', 
+        border: 'border-slate-800 dark:border-slate-700', 
+        light: 'bg-slate-100 dark:bg-slate-800/40', 
+        shadow: 'shadow-slate-300 dark:shadow-none' 
+      }
+    };
+
+    // Application State Definition
+    let state = {
+      inventory: JSON.parse(localStorage.getItem('inventory_data_v3')) || INITIAL_DATA,
+      activeTheme: localStorage.getItem('app_theme') || 'blue',
+      isDarkMode: localStorage.getItem('app_dark_mode') === 'true',
+      view: 'inventory', // 'inventory' or 'reports'
+      searchTerm: '',
+      filterCategory: 'Todas',
+      isThemeOpen: false,
+      editingItem: null,
+      itemToDeleteId: null
+    };
+
+    // Save and synchronization mechanism to localstorage
+    function saveState() {
+      localStorage.setItem('inventory_data_v3', JSON.stringify(state.inventory));
+      localStorage.setItem('app_theme', state.activeTheme);
+      localStorage.setItem('app_dark_mode', state.isDarkMode);
+    }
+
+    function showToast(message, type = "success") {
+      const toast = document.getElementById('toast');
+      const toastIcon = document.getElementById('toast-icon');
+      const toastMsg = document.getElementById('toast-message');
+
+      toastMsg.innerText = message;
+      toastIcon.innerHTML = type === "success" 
+        ? ICONS.checkCircle("text-emerald-500 w-5 h-5") 
+        : ICONS.alert("text-red-500 w-5 h-5");
+
+      // Show toast
+      toast.classList.remove('translate-y-[-100px]', 'opacity-0', 'pointer-events-none');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      // Dismiss after 3.5 seconds
+      setTimeout(() => {
+        toast.classList.add('translate-y-[-100px]', 'opacity-0', 'pointer-events-none');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3500);
+    }
+
+    // Dynamic statistical data calculations
+    function calculateStats() {
+      const totalItems = state.inventory.length;
+      const totalValue = state.inventory.reduce((acc, item) => acc + (item.price * item.stock), 0);
+      const lowStockCount = state.inventory.filter(item => item.stock <= item.minStock).length;
+      
+      const categoryDistribution = state.inventory.reduce((acc, item) => {
+        acc[item.category] = (acc[item.category] || 0) + item.stock;
+        return acc;
+      }, {});
+
+      return { totalItems, totalValue, lowStockCount, categoryDistribution };
+    }
+
+    function renderApp() {
+      const theme = THEMES[state.activeTheme];
+
+      // Update Dark Mode Class to HTML Element
+      if (state.isDarkMode) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+
+      // Render Static Icons or Theme Elements
+      document.getElementById('logo-icon-container').innerHTML = ICONS.package(`${theme.text} w-8 h-8`);
+      
+      // Render Header Button Icons and states
+      const dmToggle = document.getElementById('dark-mode-toggle');
+      dmToggle.className = `p-2.5 rounded-xl border transition-all hover:scale-105 ${state.isDarkMode ? 'bg-slate-800 border-slate-700 text-yellow-400' : 'bg-white border-slate-200 text-slate-600 shadow-sm'}`;
+      dmToggle.innerHTML = state.isDarkMode ? ICONS.sun("w-5 h-5") : ICONS.moon("w-5 h-5");
+
+      const themeToggle = document.getElementById('theme-selector-toggle');
+      themeToggle.className = `p-2.5 rounded-xl border transition-all hover:scale-105 ${state.isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-white border-slate-200 text-slate-600 shadow-sm'}`;
+      themeToggle.innerHTML = ICONS.palette("w-5 h-5");
+
+      const viewToggle = document.getElementById('view-toggle');
+      viewToggle.className = `px-4 py-2.5 rounded-xl font-medium flex items-center gap-2 transition-all border shadow-sm hover:scale-105 ${state.view === 'reports' ? theme.primary + ' text-white border-transparent' : (state.isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-white border-slate-200 text-slate-700')}`;
+      viewToggle.innerHTML = state.view === 'inventory' 
+        ? `${ICONS.barchart("w-4.5 h-4.5")} <span>Reportes</span>` 
+        : `${ICONS.arrowLeft("w-4.5 h-4.5")} <span>Inventario</span>`;
+
+      // Render Theme popover customize bar
+      const popover = document.getElementById('theme-popover');
+      if (state.isThemeOpen) {
+        popover.classList.remove('hidden');
+        popover.className = `p-4 rounded-2xl shadow-2xl border mb-6 flex items-center gap-4 transition-all duration-300 ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`;
+        
+        const optContainer = document.getElementById('theme-options-container');
+        optContainer.innerHTML = '';
+        Object.keys(THEMES).map(tName => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-8 h-8 rounded-full border-4 transition-transform hover:scale-110 ${state.activeTheme === tName ? 'border-white ring-2 ring-slate-400' : 'border-transparent'} ${THEMES[tName].primary}`;
+          btn.onclick = () => {
+            state.activeTheme = tName;
+            state.isThemeOpen = false;
+            saveState();
+            renderApp();
+            showToast(`Tema cambiado a ${tName.toUpperCase()}`);
+          };
+          optContainer.appendChild(btn);
+        });
+      } else {
+        popover.classList.add('hidden');
+      }
+
+      // Handle view states
+      if (state.view === 'inventory') {
+        document.getElementById('inventory-view').classList.remove('hidden');
+        document.getElementById('reports-view').classList.add('hidden');
+        document.getElementById('add-item-btn').classList.remove('hidden');
+        document.getElementById('add-item-btn').className = `${theme.primary} ${theme.hover} text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-lg ${theme.shadow} transition-transform active:scale-95`;
+        document.getElementById('add-item-btn').innerHTML = `${ICONS.plus("w-5 h-5")} <span>Nuevo</span>`;
+        
+        renderInventoryTab(theme);
+      } else {
+        document.getElementById('inventory-view').classList.add('hidden');
+        document.getElementById('reports-view').classList.remove('hidden');
+        document.getElementById('add-item-btn').classList.add('hidden');
+
+        renderReportsTab(theme);
+      }
+    }
+
+    function renderInventoryTab(theme) {
+      const stats = calculateStats();
+      
+      // Render Statistics Cards
+      const statsGrid = document.getElementById('stats-grid');
+      statsGrid.innerHTML = `
+        <!-- Card 1: Total items -->
+        <div class="p-6 rounded-3xl border flex items-center gap-5 transition-all ${state.isDarkMode ? 'bg-slate-900 border-slate-800 shadow-lg' : 'bg-white border-slate-100 shadow-sm'}">
+          <div class="p-4 rounded-2xl ${theme.light} flex items-center justify-center">
+            ${ICONS.grid(`${theme.text} w-6 h-6`)}
+          </div>
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest opacity-50 mb-0.5">Items Totales</p>
+            <p class="text-2xl font-black">${stats.totalItems}</p>
+          </div>
+        </div>
+
+        <!-- Card 2: Total monetary value -->
+        <div class="p-6 rounded-3xl border flex items-center gap-5 transition-all ${state.isDarkMode ? 'bg-slate-900 border-slate-800 shadow-lg' : 'bg-white border-slate-100 shadow-sm'}">
+          <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 flex items-center justify-center">
+            ${ICONS.dollar("text-emerald-500 w-6 h-6")}
+          </div>
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest opacity-50 mb-0.5">Valor Total</p>
+            <p class="text-2xl font-black">$${stats.totalValue.toLocaleString(undefined, {minimumFractionDigits: 2})}</p>
+          </div>
+        </div>
+
+        <!-- Card 3: Alert low stock -->
+        <div class="p-6 rounded-3xl border flex items-center gap-5 transition-all ${state.isDarkMode ? 'bg-slate-900 border-slate-800 shadow-lg' : 'bg-white border-slate-100 shadow-sm'} ${stats.lowStockCount > 0 ? 'ring-2 ring-orange-500/30 bg-orange-50/10' : ''}">
+          <div class="p-4 rounded-2xl bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center">
+            ${ICONS.alert("text-orange-500 w-6 h-6")}
+          </div>
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest opacity-50 mb-0.5">Alerta Stock</p>
+            <p class="text-2xl font-black">${stats.lowStockCount}</p>
+          </div>
+        </div>
+      `;
+
+      // Apply theme styles to filter bars
+      const filterBar = document.getElementById('filter-bar');
+      filterBar.className = `p-4 rounded-2xl border flex flex-col md:flex-row gap-4 shadow-sm transition-colors ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`;
+      
+      const searchInput = document.getElementById('search-input');
+      searchInput.className = `w-full pl-10 pr-4 py-2.5 rounded-xl border focus:outline-none focus:ring-2 ${theme.ring} transition-all ${state.isDarkMode ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-100'}`;
+      document.getElementById('search-icon').innerHTML = ICONS.search("w-5 h-5");
+
+      const catFilter = document.getElementById('category-filter');
+      catFilter.className = `w-full pl-10 pr-8 py-2.5 rounded-xl border appearance-none focus:outline-none focus:ring-2 ${theme.ring} transition-all cursor-pointer ${state.isDarkMode ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-100'}`;
+      document.getElementById('filter-icon').innerHTML = ICONS.filter("w-5 h-5");
+      document.getElementById('chevron-icon').innerHTML = ICONS.chevronDown("w-4 h-4");
+
+      // Table visual updates
+      const tblContainer = document.getElementById('table-container');
+      tblContainer.className = `rounded-2xl border overflow-hidden shadow-sm transition-colors ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`;
+      
+      const headerRow = document.getElementById('table-header-row');
+      headerRow.className = `text-xs uppercase font-bold tracking-widest ${state.isDarkMode ? 'bg-slate-950/50 text-slate-500 border-slate-800' : 'bg-slate-50 text-slate-400 border-slate-100'}`;
+
+      // Filter Inventory items
+      const filtered = state.inventory.filter(item => {
+        const matchesSearch = item.name.toLowerCase().includes(state.searchTerm.toLowerCase());
+        const matchesCategory = state.filterCategory === 'Todas' || item.category === state.filterCategory;
+        return matchesSearch && matchesCategory;
+      });
+
+      // Render table rows
+      const tbody = document.getElementById('inventory-table-body');
+      tbody.innerHTML = '';
+      tbody.className = `divide-y ${state.isDarkMode ? 'divide-slate-800' : 'divide-slate-100'}`;
+
+      if (filtered.length > 0) {
+        filtered.map(item => {
+          const tr = document.createElement('tr');
+          tr.className = `group transition-colors ${state.isDarkMode ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50/50'}`;
+          
+          const isLowStock = item.stock <= item.minStock;
+          
+          tr.innerHTML = `
+            <td class="px-6 py-4">
+              <div class="font-semibold">${item.name}</div>
+              ${isLowStock ? `<div class="text-[10px] text-orange-500 font-bold flex items-center gap-1 mt-0.5 uppercase">${ICONS.alert("w-3.5 h-3.5")} Stock Bajo</div>` : ''}
+            </td>
+            <td class="px-6 py-4">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-medium uppercase border ${state.isDarkMode ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'}">${item.category}</span>
+            </td>
+            <td class="px-6 py-4 text-center">
+              <span class="font-mono text-lg font-bold ${isLowStock ? 'text-orange-500' : 'opacity-80'}">${item.stock}</span>
+            </td>
+            <td class="px-6 py-4 text-right font-medium">
+              $${item.price.toLocaleString(undefined, {minimumFractionDigits: 2})}
+            </td>
+            <td class="px-6 py-4 text-right">
+              <div class="flex justify-end gap-1">
+                <button onclick="openModalWithItem(${item.id})" class="p-2 rounded-lg transition-all ${state.isDarkMode ? 'text-slate-500 hover:text-white hover:bg-slate-700' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'}" title="Editar">${ICONS.edit("w-4 h-4")}</button>
+                <button onclick="triggerDeleteConfirm(${item.id})" class="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-all" title="Eliminar">${ICONS.trash("w-4 h-4")}</button>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } else {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td colSpan="5" class="px-6 py-20 text-center opacity-40">
+            <div class="flex flex-col items-center justify-center">
+              ${ICONS.package("mx-auto mb-2 opacity-20 w-12 h-12")}
+              <p>No se encontraron productos.</p>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderReportsTab(theme) {
+      const stats = calculateStats();
+
+      // Report Header Banner Configuration
+      const banner = document.getElementById('reports-header-banner');
+      banner.className = `p-8 rounded-3xl border flex flex-col md:flex-row justify-between items-center gap-6 shadow-xl ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'}`;
+      
+      const exportBtn = document.getElementById('btn-export-csv');
+      exportBtn.className = `flex items-center gap-2 px-6 py-3 rounded-2xl font-bold transition-all ${theme.primary} text-white shadow-lg ${theme.shadow} hover:scale-105 active:scale-95`;
+      exportBtn.innerHTML = `${ICONS.download("w-5 h-5")} <span>Exportar Datos (CSV)</span>`;
+
+      // Distribution Card Configuration
+      const distCard = document.getElementById('category-distribution-card');
+      distCard.className = `p-8 rounded-3xl border shadow-sm ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`;
+      
+      const distTitle = document.getElementById('distribution-card-title');
+      distTitle.innerHTML = `${ICONS.piechart(`${theme.text} w-5 h-5`)} <span class="ml-2 font-bold">Distribución de Stock</span>`;
+
+      // Calculate total count across all categories to calculate percentages
+      const totalStock = Object.values(stats.categoryDistribution).reduce((a, b) => a + b, 0) || 1;
+      const progressBars = document.getElementById('category-distribution-progress-bars');
+      progressBars.innerHTML = '';
+
+      CATEGORIES.map(cat => {
+        const count = stats.categoryDistribution[cat] || 0;
+        const percent = Math.round((count / totalStock) * 100);
+
+        const row = document.createElement('div');
+        row.innerHTML = `
+          <div class="flex justify-between text-sm mb-2">
+            <span class="font-semibold uppercase tracking-wider text-xs opacity-70">${cat}</span>
+            <span class="font-mono">${count} uds (${percent}%)</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full overflow-hidden ${state.isDarkMode ? 'bg-slate-800' : 'bg-slate-100'}">
+            <div class="h-full ${theme.primary} transition-all duration-1000" style="width: ${percent}%"></div>
+          </div>
+        `;
+        progressBars.appendChild(row);
+      });
+
+      // Asset Valuation Card Design
+      const valCard = document.getElementById('total-valuation-card');
+      valCard.className = `p-8 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center ${state.isDarkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`;
+
+      const iconBadge = document.getElementById('valuation-icon-badge');
+      iconBadge.className = `w-20 h-20 rounded-full flex items-center justify-center mb-4 ${state.isDarkMode ? 'bg-emerald-900/30' : 'bg-emerald-50'}`;
+      iconBadge.innerHTML = ICONS.dollar("text-emerald-500 w-10 h-10");
+
+      document.getElementById('valuation-total-display').innerText = `$${stats.totalValue.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    }
+
+    function toggleModal(open = false) {
+      const modal = document.getElementById('modal-container');
+      const card = document.getElementById('modal-card');
+      const theme = THEMES[state.activeTheme];
+
+      if (open) {
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+          card.className = `w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-100 transition-all ${state.isDarkMode ? 'bg-slate-900 border border-slate-800' : 'bg-white'}`;
+        }, 10);
+
+        // Header and form stylings
+        document.getElementById('modal-header').className = `px-6 py-5 border-b flex justify-between items-center ${state.isDarkMode ? 'border-slate-800 bg-slate-900/50' : 'bg-slate-50/50 border-slate-100'}`;
+        document.getElementById('modal-close-btn').innerHTML = ICONS.x("w-6 h-6");
+
+        // Input Styling implementations
+        const inputs = ['form-name', 'form-category', 'form-price', 'form-stock', 'form-min-stock'];
+        inputs.map(id => {
+          const el = document.getElementById(id);
+          el.className = `w-full px-4 py-3 rounded-2xl border focus:outline-none focus:ring-2 ${theme.ring} transition-all ${state.isDarkMode ? 'bg-slate-950 border-slate-700 text-white' : 'bg-slate-50 border-slate-100 text-slate-800'}`;
+        });
+
+        // Submit action button
+        const submitBtn = document.getElementById('form-submit-btn');
+        submitBtn.className = `w-full py-4 mt-4 rounded-2xl ${theme.primary} text-white font-bold flex items-center justify-center gap-2 shadow-xl ${theme.shadow} hover:brightness-110 active:scale-[0.98] transition-all`;
+
+        // Update modal textual labels based on Mode
+        if (state.editingItem) {
+          document.getElementById('modal-title').innerHTML = `${ICONS.edit(`${theme.text} w-5 h-5`)} <span class="ml-1">Editar Producto</span>`;
+          submitBtn.innerHTML = `${ICONS.checkCircle("w-5 h-5")} <span>Guardar Cambios</span>`;
+        } else {
+          document.getElementById('modal-title').innerHTML = `${ICONS.plus(`${theme.text} w-5 h-5`)} <span class="ml-1">Nuevo Producto</span>`;
+          submitBtn.innerHTML = `${ICONS.checkCircle("w-5 h-5")} <span>Registrar Producto</span>`;
+        }
+      } else {
+        card.className = `w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-all`;
+        setTimeout(() => {
+          modal.classList.add('hidden');
+        }, 150);
+        state.editingItem = null;
+      }
+    }
+
+    // Modal action: Open for Edit vs Create
+    function openModalWithItem(id = null) {
+      if (id) {
+        const item = state.inventory.find(i => i.id === id);
+        if (item) {
+          state.editingItem = item;
+          document.getElementById('form-item-id').value = item.id;
+          document.getElementById('form-name').value = item.name;
+          document.getElementById('form-category').value = item.category;
+          document.getElementById('form-price').value = item.price;
+          document.getElementById('form-stock').value = item.stock;
+          document.getElementById('form-min-stock').value = item.minStock;
+        }
+      } else {
+        state.editingItem = null;
+        document.getElementById('form-item-id').value = '';
+        document.getElementById('form-name').value = '';
+        document.getElementById('form-category').value = CATEGORIES[0];
+        document.getElementById('form-price').value = '';
+        document.getElementById('form-stock').value = '';
+        document.getElementById('form-min-stock').value = '5';
+      }
+      toggleModal(true);
+    }
+
+    // Trigger the Delete confirmation Modal Dialog
+    function triggerDeleteConfirm(id) {
+      state.itemToDeleteId = id;
+      const modal = document.getElementById('confirm-modal-container');
+      const card = document.getElementById('confirm-modal-card');
+      
+      document.getElementById('confirm-icon-holder').innerHTML = ICONS.alert("w-7 h-7 text-red-600 dark:text-red-400");
+      
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        card.classList.remove('scale-95');
+        card.classList.add('scale-100');
+      }, 10);
+    }
+
+    // Hide confirmation dialog modal
+    function closeDeleteConfirm() {
+      const modal = document.getElementById('confirm-modal-container');
+      const card = document.getElementById('confirm-modal-card');
+      card.classList.remove('scale-100');
+      card.classList.add('scale-95');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+        state.itemToDeleteId = null;
+      }, 150);
+    }
+
+    // Execute the final action of deleting from inventory
+    function executeDelete() {
+      if (state.itemToDeleteId) {
+        state.inventory = state.inventory.filter(item => item.id !== state.itemToDeleteId);
+        saveState();
+        closeDeleteConfirm();
+        renderApp();
+        showToast("Producto eliminado del almacén con éxito.");
+      }
+    }
+
+    window.onload = function() {
+      // Set up options in Category filter dropdown and Form selection dropdown
+      const filterSelect = document.getElementById('category-filter');
+      const formSelect = document.getElementById('form-category');
+      
+      CATEGORIES.map(cat => {
+        // Dropdown option inside filter
+        const optFilter = document.createElement('option');
+        optFilter.value = cat;
+        optFilter.innerText = cat;
+        filterSelect.appendChild(optFilter);
+
+        // Dropdown option inside product creation form
+        const optForm = document.createElement('option');
+        optForm.value = cat;
+        optForm.innerText = cat;
+        formSelect.appendChild(optForm);
+      });
+
+      // Toggle Dark Mode Event Handler
+      document.getElementById('dark-mode-toggle').onclick = () => {
+        state.isDarkMode = !state.isDarkMode;
+        saveState();
+        renderApp();
+        showToast(state.isDarkMode ? "Modo Oscuro Activado" : "Modo Claro Activado");
+      };
+
+      // Toggle Palette Customizer Bar Event Handler
+      document.getElementById('theme-selector-toggle').onclick = () => {
+        state.isThemeOpen = !state.isThemeOpen;
+        renderApp();
+      };
+
+      // Toggle View Event Handler
+      document.getElementById('view-toggle').onclick = () => {
+        state.view = state.view === 'inventory' ? 'reports' : 'inventory';
+        renderApp();
+      };
+
+      // Search Event Bindings
+      document.getElementById('search-input').oninput = (e) => {
+        state.searchTerm = e.target.value;
+        renderInventoryTab(THEMES[state.activeTheme]);
+      };
+
+      // Category Dropdown Filter Event Handler
+      document.getElementById('category-filter').onchange = (e) => {
+        state.filterCategory = e.target.value;
+        renderInventoryTab(THEMES[state.activeTheme]);
+      };
+
+      // Add New Item Button Event Handler
+      document.getElementById('add-item-btn').onclick = () => {
+        openModalWithItem(null);
+      };
+
+      // Modal window closures
+      document.getElementById('modal-close-btn').onclick = () => toggleModal(false);
+      
+      // Close modal on gray area click
+      document.getElementById('modal-container').onclick = (e) => {
+        if (e.target.id === 'modal-container') {
+          toggleModal(false);
+        }
+      };
+
+      // Delete Confirm modal callbacks
+      document.getElementById('btn-cancel-delete').onclick = () => closeDeleteConfirm();
+      document.getElementById('btn-confirm-delete').onclick = () => executeDelete();
+      document.getElementById('confirm-modal-container').onclick = (e) => {
+        if (e.target.id === 'confirm-modal-container') {
+          closeDeleteConfirm();
+        }
+      };
+
+      // Form submission register management logic
+      document.getElementById('product-form').onsubmit = (e) => {
+        e.preventDefault();
+        
+        const idVal = document.getElementById('form-item-id').value;
+        const nameVal = document.getElementById('form-name').value;
+        const catVal = document.getElementById('form-category').value;
+        const priceVal = parseFloat(document.getElementById('form-price').value);
+        const stockVal = parseInt(document.getElementById('form-stock').value);
+        const minVal = parseInt(document.getElementById('form-min-stock').value);
+
+        const productData = {
+          name: nameVal,
+          category: catVal,
+          price: priceVal,
+          stock: stockVal,
+          minStock: minVal
+        };
+
+        if (idVal) {
+          // Editing mode update
+          state.inventory = state.inventory.map(item => 
+            item.id === parseInt(idVal) ? { ...productData, id: item.id } : item
+          );
+          showToast("Producto actualizado correctamente.");
+        } else {
+          // Adding mode append
+          const newItem = { ...productData, id: Date.now() };
+          state.inventory.push(newItem);
+          showToast("Nuevo producto registrado con éxito.");
+        }
+
+        saveState();
+        toggleModal(false);
+        renderApp();
+      };
+
+      // Download / Export database to standard Excel-ready CSV format securely
+      document.getElementById('btn-export-csv').onclick = () => {
+        const headers = ['ID', 'Nombre', 'Categoria', 'Stock', 'Precio', 'Stock Minimo'];
+        const rows = state.inventory.map(item => [item.id, item.name, item.category, item.stock, item.price, item.minStock]);
+        
+        // Structured using fromCharCode to completely avoid JS markdown conversion string breaks
+        const content = [headers, ...rows].map(function(row) {
+          return row.join(",");
+        }).join(String.fromCharCode(10));
+
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", "inventario_reporte.csv");
+        link.click();
+        showToast("Reporte descargado correctamente en formato .CSV");
+      };
+
+      // Initialize render cycle
+      renderApp();
+    };
+  </script>
+</body>
+</html>
